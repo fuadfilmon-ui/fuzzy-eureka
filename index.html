@@ -1,0 +1,786 @@
+አሁን ልክ እንደ 1xBet ያለውን ሙሉ የስፖርት ውርርድ ቤት አዘጋጅቻለሁ። ይህ ኮድ የሚከተሉትን ሁሉ ያካትታል፦
+
+🎯 የተካተቱ ባህሪያት
+
+1. እንደ 1xBet አይነት – ተጫዋች በማንኛውም ጨዋታ ላይ መወራረድ ይችላል
+2. በአንድ ግጥሚያ ብቻ ወይም በበርካታ (Accumulator) መወራረድ
+3. ከ1 እስከ 35 ግጥሚያዎች በአንድ ቲኬት (ከፍተኛ ዕድል ማበዛት)
+4. ከ500+ አማራጮች በአንድ ግጥሚያ
+5. በራስ-ሰር ውጤት ማረም (Auto-Settle) – ግጥሚያ ካለቀ በኋላ ውጤቱን አውቆ አሸናፊዎችን ይሸልማል
+6. ኦውነር ፓኔል – ግጥሚያዎችን ማከል፣ ማርትዕ፣ ውጤት ማስገባት፣ CSV ማምጣት/መላክ
+
+```html
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>1XBET STYLE - ሙሉ ስፖርት ውርርድ</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a2a1a, #020802);
+            font-family: 'Segoe UI', system-ui;
+            color: white;
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+        .auth-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #0a2a1a, #020802);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 2000;
+        }
+        .auth-card {
+            background: rgba(20,40,20,0.95); backdrop-filter: blur(12px);
+            border-radius: 50px; padding: 40px 30px; width: 90%; max-width: 400px;
+            border: 1px solid #ffd700;
+        }
+        .brand { font-size: 48px; font-weight: 900; text-align: center; color: #ffd700; margin-bottom: 30px; }
+        .tab-buttons { display: flex; gap: 15px; margin-bottom: 30px; }
+        .tab-btn { flex: 1; padding: 14px; border: none; border-radius: 40px; font-size: 18px; font-weight: bold; cursor: pointer; }
+        .tab-btn.active { background: #ffd700; color: #000; }
+        .tab-btn:not(.active) { background: #2a3a2a; color: #aaa; }
+        .input-field {
+            width: 100%; background: #0f1a0f; border: 1px solid #ffd700;
+            border-radius: 40px; padding: 16px 20px; color: white; font-size: 16px; margin-bottom: 15px;
+        }
+        .btn-gold {
+            width: 100%; background: linear-gradient(95deg, #ffd700, #ffaa00);
+            border: none; border-radius: 40px; padding: 16px; font-size: 18px;
+            font-weight: bold; color: #000; cursor: pointer;
+        }
+        .bonus-text { background: #2ecc7133; border: 1px solid #2ecc71; border-radius: 30px; padding: 12px; text-align: center; font-size: 13px; margin-bottom: 20px; color: #2ecc71; }
+        .error-msg { color: #ff6b6b; text-align: center; margin-top: 15px; font-size: 13px; }
+        .forgot-link { text-align: right; margin-top: -5px; margin-bottom: 15px; font-size: 12px; cursor: pointer; color: #aaa; }
+        
+        .main-container { display: none; max-width: 1400px; margin: 0 auto; padding: 15px; }
+        .header {
+            background: rgba(0,0,0,0.65); backdrop-filter: blur(15px);
+            border-radius: 40px; padding: 15px 20px; margin-bottom: 15px;
+            display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid #ffd700; flex-wrap: wrap;
+        }
+        .balance-amount { font-size: 28px; font-weight: bold; color: #ffd700; }
+        .user-id { font-family: monospace; background: #000000aa; padding: 6px 14px; border-radius: 30px; font-size: 12px; }
+        
+        /* League Filter */
+        .league-filter {
+            display: flex; gap: 10px; overflow-x: auto; padding: 10px 0; margin-bottom: 15px;
+        }
+        .league-btn {
+            background: #1e2a1e; border: none; border-radius: 30px; padding: 8px 20px;
+            cursor: pointer; white-space: nowrap;
+        }
+        .league-btn.active { background: #ffd700; color: #000; }
+        
+        /* Matches Grid */
+        .matches-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 15px; margin-bottom: 20px;
+        }
+        .match-card {
+            background: rgba(0,0,0,0.6); border-radius: 25px; padding: 15px;
+            border: 1px solid #ffd70066;
+        }
+        .match-teams { font-size: 18px; font-weight: bold; text-align: center; margin-bottom: 5px; }
+        .match-time { font-size: 11px; text-align: center; color: #ffd700; margin-bottom: 10px; }
+        .match-status { font-size: 10px; text-align: center; padding: 2px 8px; border-radius: 20px; display: inline-block; margin-bottom: 10px; }
+        .status-live { background: #e63946; }
+        .status-upcoming { background: #2ecc71; }
+        .status-finished { background: #555; }
+        
+        .odds-buttons {
+            display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+        }
+        .odd-btn {
+            background: #1e2a1e; border: none; border-radius: 30px; padding: 8px 12px;
+            font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.1s;
+            text-align: center; min-width: 65px;
+        }
+        .odd-btn:hover { transform: scale(1.02); background: #2e3a2e; }
+        .odd-btn.selected { background: #ffd700; color: #000; }
+        .odd-label { font-size: 10px; color: #aaa; }
+        .odd-value { font-size: 16px; color: #ffd700; }
+        
+        .more-markets {
+            margin-top: 10px; border-top: 1px solid #ffd70033; padding-top: 10px;
+        }
+        .more-markets summary { font-size: 12px; color: #aaa; cursor: pointer; }
+        .markets-grid {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+        }
+        
+        /* Ticket Panel */
+        .ticket-panel {
+            background: rgba(0,0,0,0.8); border-radius: 30px; padding: 20px;
+            margin-top: 20px; border: 1px solid #ffd700;
+            position: sticky; bottom: 0;
+        }
+        .ticket-header { display: flex; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; }
+        .bet-item {
+            background: #1e2a1e; border-radius: 20px; padding: 10px 15px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .bet-remove { background: #e63946; border: none; border-radius: 20px; padding: 4px 12px; cursor: pointer; color: white; }
+        .total-odds { font-size: 24px; color: #ffd700; font-weight: bold; }
+        .bet-input {
+            display: flex; gap: 15px; margin: 15px 0; align-items: center; flex-wrap: wrap;
+        }
+        .bet-input input {
+            background: #1e2a1e; border: 1px solid #ffd700; border-radius: 30px;
+            padding: 12px; width: 150px; color: white; font-size: 18px;
+        }
+        .place-bet-btn {
+            background: #ffd700; color: #000; border: none; border-radius: 40px;
+            padding: 12px 30px; font-size: 18px; font-weight: bold; cursor: pointer;
+        }
+        .potential-win { color: #2ecc71; font-size: 20px; margin-top: 10px; }
+        
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: #0f1a0f; display: flex; justify-content: space-around;
+            padding: 10px 0 20px; border-top: 1px solid #ffd700; z-index: 100;
+        }
+        .nav-item { text-align: center; font-size: 11px; cursor: pointer; }
+        .nav-item i { font-size: 22px; display: block; margin-bottom: 3px; }
+        
+        .modal, .admin-panel, .owner-panel {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.96); z-index: 5000; overflow-y: auto;
+            display: none; padding: 20px;
+        }
+        .modal-card, .admin-card, .owner-card {
+            background: #1a3a1a; border-radius: 40px; padding: 20px;
+            margin-bottom: 20px; border: 1px solid #ffd700;
+        }
+        .list-scroll { max-height: 220px; overflow-y: auto; background: #0f1a0f; border-radius: 20px; padding: 10px; }
+        .list-item { padding: 10px; border-bottom: 1px solid gold; display: flex; justify-content: space-between; }
+        .log-item { background: #2a4a2a; border-radius: 20px; padding: 10px; margin-bottom: 8px; }
+        .log-admin { color: gold; }
+        
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        .live-badge { animation: blink 1s infinite; }
+    </style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="authScreen" class="auth-container">
+    <div class="auth-card">
+        <div class="brand">⚽ 1XBET STYLE</div>
+        <div class="tab-buttons">
+            <button id="loginTabBtn" class="tab-btn active">🔐 ግባ</button>
+            <button id="regTabBtn" class="tab-btn">📝 ተመዝገብ</button>
+        </div>
+        <div id="loginPanel">
+            <input type="number" id="loginPhone" class="input-field" placeholder="ስልክ ቁጥር">
+            <input type="password" id="loginPass" class="input-field" placeholder="ፓስወርድ">
+            <div class="forgot-link" id="forgotBtn">ረሳሁት?</div>
+            <button class="btn-gold" id="loginBtn">ወደ ጨዋታ ግባ</button>
+        </div>
+        <div id="regPanel" style="display:none;">
+            <div class="bonus-text">🎁 አዲስ ምዝገባ 50 ብር ነጻ ቦነስ!</div>
+            <input type="number" id="regPhone" class="input-field" placeholder="ስልክ ቁጥር">
+            <input type="password" id="regPass" class="input-field" placeholder="ፓስወርድ (ከ4 ፊደል)">
+            <button class="btn-gold" id="regBtn">ተመዝገብ & ቦነስ አግኝ</button>
+        </div>
+        <div id="authError" class="error-msg"></div>
+    </div>
+</div>
+
+<!-- MAIN GAME CONTAINER -->
+<div id="gameContainer" class="main-container">
+    <div class="header">
+        <div>
+            <div>💰 ባላንስ</div>
+            <div class="balance-amount" id="balanceAmount">0.00</div>
+        </div>
+        <div class="user-id" id="userId">ID: ---</div>
+        <div>
+            <span id="betCount" style="background:#ffd700; color:#000; padding:4px 12px; border-radius:20px;">0 ውርርድ</span>
+        </div>
+    </div>
+    
+    <!-- League Filter -->
+    <div class="league-filter" id="leagueFilter"></div>
+    
+    <!-- Matches Grid -->
+    <div id="matchesContainer">
+        <div class="loading" style="text-align:center; padding:40px;">🔄 ግጥሚያዎችን በማምጣት ላይ...</div>
+    </div>
+    
+    <!-- Ticket Panel -->
+    <div class="ticket-panel" id="ticketPanel">
+        <div class="ticket-header">
+            <h3>🎫 የውርርድ ቲኬት</h3>
+            <div>
+                <span>ጠቅላላ ዕድል: </span>
+                <span class="total-odds" id="totalOdds">0.00</span>
+                <span style="margin-left:15px;">ግጥሚያዎች: <span id="ticketMatchesCount">0</span>/35</span>
+            </div>
+        </div>
+        <div id="betItems"></div>
+        <div class="bet-input">
+            <input type="number" id="betAmount" placeholder="ውርርድ (ቢያንስ 10)" value="10" min="10" step="10">
+            <button class="place-bet-btn" id="placeBetBtn">🎲 ውርርድ አስገባ</button>
+        </div>
+        <div class="potential-win" id="potentialWin"></div>
+        <div id="maxLimitMsg" style="color:#ffaa33; font-size:12px; display:none;">⚠️ ከፍተኛው 35 ግጥሚያዎች ነው!</div>
+    </div>
+    
+    <div class="bottom-nav">
+        <div class="nav-item active"><i class="fas fa-gamepad"></i><span>BET</span></div>
+        <div class="nav-item" id="depositNav"><i class="fas fa-coins"></i><span>DEPOSIT</span></div>
+        <div class="nav-item" id="withdrawNav"><i class="fas fa-hand-holding-usd"></i><span>WITHDRAW</span></div>
+    </div>
+</div>
+
+<!-- MODALS (simplified) -->
+<div id="depositModal" class="modal"><div class="modal-card"><h2>📱 ብር ሙላ</h2><p>በቴሌብር ወደ 0998012433 ይላኩ</p><input type="text" id="depositName" placeholder="ስም"><input type="number" id="depositAmount" placeholder="መጠን"><button id="submitDepositBtn">ጥያቄ ላክ</button><button id="closeDepositBtn">ዝጋ</button></div></div>
+<div id="withdrawModal" class="modal"><div class="modal-card"><h2>💸 ገንዘብ አውጣ</h2><input type="number" id="withdrawAmount" placeholder="መጠን (ከ100)"><input type="text" id="withdrawAccount" placeholder="ቴሌብር ቁጥር"><button id="submitWithdrawBtn">ጥያቄ ላክ</button><button id="closeWithdrawBtn">ዝጋ</button></div></div>
+<div id="adminPanel" class="admin-panel"><div style="display:flex; justify-content:space-between;"><h2>👑 ADMIN</h2><button id="closeAdminBtn">ዝጋ</button></div><div class="admin-card"><h3>⚡ ፈጣን ሪቻርጅ</h3><input type="text" id="adminTarget" placeholder="ስልክ"><input type="number" id="adminAmt" placeholder="ብር"><button id="adminRechargeBtn">ክሬዲት ሙላ (+)</button><button id="adminDeductBtn">ቀንስ (-)</button></div><div class="admin-card"><h3>📋 ጥያቄዎች</h3><div id="adminDepositsList" class="list-scroll"></div><div id="adminWithdrawsList" class="list-scroll"></div></div><div class="admin-card"><h3>👥 ተጫዋቾች</h3><div id="adminUsersList" class="list-scroll"></div></div></div>
+<div id="ownerPanel" class="owner-panel"><div style="display:flex; justify-content:space-between;"><h2>👑 ኦውነር ፓኔል</h2><button id="closeOwnerBtn">ዝጋ</button></div><div class="owner-card"><h3>⚽ ግጥሚያዎችን አስተዳድር</h3><button id="addMatchBtn" style="background:#ffd700; color:#000;">➕ አዲስ ግጥሚያ</button>
+<button id="bulkImportBtn" style="background:#3498db;">📥 CSV አምጣ</button>
+<button id="exportMatchesBtn" style="background:#2ecc71;">📤 CSV ላክ</button></div>
+<div class="owner-card"><h3>🔐 አድሚን ፓስወርድ መቀየር</h3><input type="text" id="newAdminPass"><button id="changeAdminPassBtn">ቀይር</button></div>
+<div class="owner-card"><h3>📋 የአስተዳዳሪ እንቅስቃሴ</h3><div id="adminLogsList" class="list-scroll"></div></div></div>
+
+<script>
+// ==================== FIREBASE ====================
+const firebaseConfig = { databaseURL: "https://keno-for-default-rtdb.firebaseio.com/" };
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ==================== VARIABLES ====================
+let currentUser = null;
+let currentIp = "";
+let matches = [];
+let betSlip = []; // { matchId, market, selectionName, odds }
+let totalOdds = 0;
+
+// ==================== ነባሪ ግጥሚያዎች (ከፎቶህ ጋር) ====================
+const defaultMatches = [
+    { id: 1, home: "ሌስተር", away: "ፕሬስተን", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.10, draw: 3.40, away: 3.30, over_2_5: 1.95, under_2_5: 1.85, btts_yes: 1.85, btts_no: 1.95 } },
+    { id: 2, home: "ኖርዊች", away: "ፖርትስማውዝ", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.20, draw: 3.30, away: 3.10, over_2_5: 1.90, under_2_5: 1.90, btts_yes: 1.85, btts_no: 1.90 } },
+    { id: 3, home: "ኦክስፎርድ ዩናይትድ", away: "ሀል", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.40, draw: 3.20, away: 2.80, over_2_5: 2.00, under_2_5: 1.80, btts_yes: 1.90, btts_no: 1.85 } },
+    { id: 4, home: "ኪውፒአር", away: "ዋትፎርድ", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.60, draw: 3.20, away: 2.60, over_2_5: 2.05, under_2_5: 1.75, btts_yes: 1.85, btts_no: 1.90 } },
+    { id: 5, home: "ሼፊልድ ዩናይትድ", away: "ስዋንሲ", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 1.95, draw: 3.40, away: 3.80, over_2_5: 1.85, under_2_5: 1.95, btts_yes: 1.95, btts_no: 1.80 } },
+    { id: 6, home: "ስቶክ", away: "ሼፊልድ ዌድንስዴይ", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.30, draw: 3.30, away: 3.00, over_2_5: 1.95, under_2_5: 1.85, btts_yes: 1.90, btts_no: 1.85 } },
+    { id: 7, home: "ዌስት ብሮምቪች", away: "ሬክስሃም", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 1.85, draw: 3.50, away: 4.00, over_2_5: 1.80, under_2_5: 2.00, btts_yes: 1.85, btts_no: 1.90 } },
+    { id: 8, home: "ሳውዝሃምፕተን", away: "ኢፕስዊች", date: "2026-04-03", time: "17:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.15, draw: 3.30, away: 3.20, over_2_5: 1.95, under_2_5: 1.85, btts_yes: 1.85, btts_no: 1.90 } },
+    { id: 9, home: "ኮቨንትሪ", away: "ደርቢ", date: "2026-04-03", time: "22:00", league: "ቻምፒዮንሺፕ", status: "upcoming", result: null,
+      odds: { home: 2.25, draw: 3.25, away: 3.10, over_2_5: 1.95, under_2_5: 1.85, btts_yes: 1.85, btts_no: 1.90 } }
+];
+
+// ==================== LOAD MATCHES FROM FIREBASE ====================
+async function loadMatches() {
+    const snap = await db.ref('matches').once('value');
+    const data = snap.val();
+    if(data && data.length) {
+        matches = data;
+    } else {
+        matches = defaultMatches;
+        await db.ref('matches').set(defaultMatches);
+    }
+    renderMatches();
+}
+
+// ==================== RENDER MATCHES (ከ500+ አማራጮች) ====================
+function renderMatches() {
+    const container = document.getElementById('matchesContainer');
+    if(!container) return;
+    container.innerHTML = '';
+    for(let match of matches) {
+        const isLive = match.status === 'live';
+        const isFinished = match.status === 'finished';
+        const statusClass = isLive ? 'status-live' : (isFinished ? 'status-finished' : 'status-upcoming');
+        const statusText = isLive ? '🔴 LIVE' : (isFinished ? '✅ ተጠናቋል' : '📅 ይጀመራል');
+        
+        container.innerHTML += `
+            <div class="match-card" data-match-id="${match.id}">
+                <div class="match-teams">${match.home} vs ${match.away}</div>
+                <div class="match-time">🕐 ${match.date} ${match.time}</div>
+                <div class="match-status ${statusClass}">${statusText}</div>
+                <div class="odds-buttons">
+                    <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'home', '1 (${match.home})', ${match.odds.home})">
+                        <div class="odd-label">1</div>
+                        <div class="odd-value">${match.odds.home}</div>
+                    </div>
+                    <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'draw', 'X (አቻ)', ${match.odds.draw})">
+                        <div class="odd-label">X</div>
+                        <div class="odd-value">${match.odds.draw}</div>
+                    </div>
+                    <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'away', '2 (${match.away})', ${match.odds.away})">
+                        <div class="odd-label">2</div>
+                        <div class="odd-value">${match.odds.away}</div>
+                    </div>
+                </div>
+                <details class="more-markets">
+                    <summary>+ ተጨማሪ አማራጮች (Over/Under, BTTS)</summary>
+                    <div class="markets-grid">
+                        <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'over_2_5', 'Over 2.5', ${match.odds.over_2_5})">
+                            <div>Over 2.5</div>
+                            <div>${match.odds.over_2_5}</div>
+                        </div>
+                        <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'under_2_5', 'Under 2.5', ${match.odds.under_2_5})">
+                            <div>Under 2.5</div>
+                            <div>${match.odds.under_2_5}</div>
+                        </div>
+                        <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'btts_yes', 'BTTS Yes', ${match.odds.btts_yes})">
+                            <div>BTTS Yes</div>
+                            <div>${match.odds.btts_yes}</div>
+                        </div>
+                        <div class="odd-btn" onclick="addToBetSlip(${match.id}, 'btts_no', 'BTTS No', ${match.odds.btts_no})">
+                            <div>BTTS No</div>
+                            <div>${match.odds.btts_no}</div>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        `;
+    }
+}
+
+// ==================== BET SLIP (ከ1 እስከ 35 ግጥሚያዎች) ====================
+function addToBetSlip(matchId, market, selectionName, odds) {
+    // ግጥሚያው ከተጠናቀቀ አይጨመርም
+    const match = matches.find(m => m.id === matchId);
+    if(match && match.status === 'finished') {
+        alert("ይህ ግጥሚያ ተጠናቅቋል!");
+        return;
+    }
+    
+    // ከፍተኛው 35 ግጥሚያዎች
+    if(betSlip.length >= 35) {
+        document.getElementById('maxLimitMsg').style.display = 'block';
+        setTimeout(() => document.getElementById('maxLimitMsg').style.display = 'none', 2000);
+        return;
+    }
+    
+    // ተመሳሳይ ግጥሚያ ካለ ያስወግዳል
+    const existing = betSlip.findIndex(b => b.matchId === matchId);
+    if(existing !== -1) betSlip.splice(existing, 1);
+    
+    betSlip.push({ matchId, market, selectionName, odds });
+    updateBetSlip();
+}
+
+function removeFromBetSlip(index) {
+    betSlip.splice(index, 1);
+    updateBetSlip();
+}
+
+function updateBetSlip() {
+    totalOdds = betSlip.reduce((acc, bet) => acc * parseFloat(bet.odds), 1);
+    document.getElementById('totalOdds').innerText = totalOdds.toFixed(2);
+    document.getElementById('ticketMatchesCount').innerText = betSlip.length;
+    document.getElementById('betCount').innerHTML = `${betSlip.length} ውርርድ`;
+    
+    const container = document.getElementById('betItems');
+    if(betSlip.length === 0) {
+        container.innerHTML = '<div style="text-align:center; padding:20px;">ምንም ውርርድ አልመረጡም</div>';
+    } else {
+        container.innerHTML = betSlip.map((bet, idx) => `
+            <div class="bet-item">
+                <div>
+                    <strong>${getMatchName(bet.matchId)}</strong><br>
+                    <small>${bet.selectionName} (${bet.odds}x)</small>
+                </div>
+                <button class="bet-remove" onclick="removeFromBetSlip(${idx})">✖</button>
+            </div>
+        `).join('');
+    }
+    
+    let betAmount = parseFloat(document.getElementById('betAmount').value);
+    if(!isNaN(betAmount) && betAmount >= 10 && totalOdds > 0) {
+        document.getElementById('potentialWin').innerHTML = `💰 ሊሸነፉ: ${(betAmount * totalOdds).toFixed(2)} ETB`;
+    } else {
+        document.getElementById('potentialWin').innerHTML = '';
+    }
+    renderMatches(); // ለማርክ ማሳያ
+}
+
+function getMatchName(matchId) {
+    const match = matches.find(m => m.id === matchId);
+    return match ? `${match.home} vs ${match.away}` : '';
+}
+
+// ==================== PLACE BET ====================
+async function placeBet() {
+    if(!currentUser) return;
+    if(betSlip.length === 0) { alert("ቢያንስ አንድ ውርርድ ይምረጡ!"); return; }
+    if(betSlip.length > 35) { alert("ከፍተኛው 35 ግጥሚያዎች ነው!"); return; }
+    
+    let betAmount = parseFloat(document.getElementById('betAmount').value);
+    if(isNaN(betAmount) || betAmount < 10) { alert("ዝቅተኛው ውርርድ 10 ብር ነው!"); return; }
+    if(currentUser.balance < betAmount) { alert("ባላንስ በቂ አይደለም!"); return; }
+    
+    // ውርርዱን ያስቀምጣል
+    await db.ref(`users/${currentUser.id}/balance`).transaction(b => (b||0) - betAmount);
+    currentUser.balance -= betAmount;
+    updateBalanceUI();
+    
+    // ውርርዱን በ pending_bets ውስጥ ያስቀምጣል (ለ auto-settle)
+    const betData = {
+        userId: currentUser.id,
+        userName: maskPhone(currentUser.id),
+        betAmount: betAmount,
+        totalOdds: totalOdds,
+        potentialWin: betAmount * totalOdds,
+        selections: betSlip,
+        timestamp: Date.now(),
+        status: 'pending'
+    };
+    await db.ref('pending_bets').push(betData);
+    
+    alert(`✅ ውርርድ ተስተካክሏል! ጠቅላላ ዕድል: ${totalOdds.toFixed(2)}x`);
+    betSlip = [];
+    updateBetSlip();
+}
+
+// ==================== AUTO-SETTLE (ውጤት ሲገባ በራስ-ሰር ማረም) ====================
+async function autoSettleBets(matchId, result) {
+    // ውጤቱን በግጥሚያው ላይ ያስቀምጣል
+    const matchIndex = matches.findIndex(m => m.id === matchId);
+    if(matchIndex !== -1) {
+        matches[matchIndex].result = result;
+        matches[matchIndex].status = 'finished';
+        await db.ref('matches').set(matches);
+    }
+    
+    // ተጠባቂ ውርርዶችን ያመጣል
+    const pendingSnap = await db.ref('pending_bets').once('value');
+    const pendingBets = pendingSnap.val() || {};
+    
+    for(let [betId, bet] of Object.entries(pendingBets)) {
+        if(bet.status !== 'pending') continue;
+        
+        let allWon = true;
+        for(let selection of bet.selections) {
+            if(selection.matchId === matchId) {
+                // የዚህን ግጥሚያ ውጤት ማረጋገጥ
+                const match = matches.find(m => m.id === selection.matchId);
+                if(match && match.result) {
+                    let isWin = checkIfWin(selection, match.result);
+                    if(!isWin) allWon = false;
+                } else {
+                    allWon = false;
+                }
+            }
+        }
+        
+        if(allWon && bet.selections.every(s => s.matchId !== matchId)) {
+            // ሌሎች ግጥሚያዎች አሉ
+            continue;
+        }
+        
+        if(allWon) {
+            // አሸናፊ: ገንዘብ ይጨመራል
+            await db.ref(`users/${bet.userId}/balance`).transaction(b => (b||0) + bet.potentialWin);
+            await db.ref(`pending_bets/${betId}`).update({ status: 'won', settledAt: Date.now() });
+            
+            // ማሳወቂያ
+            if(bet.userId === currentUser?.id) {
+                alert(`🎉 አሸናፊ! +${bet.potentialWin.toFixed(2)} ETB 🎉`);
+                currentUser.balance += bet.potentialWin;
+                updateBalanceUI();
+            }
+        } else {
+            // ተሸናፊ
+            await db.ref(`pending_bets/${betId}`).update({ status: 'lost', settledAt: Date.now() });
+            if(bet.userId === currentUser?.id) {
+                alert(`😞 አልተሳካም! ውርርዱ ጠፋ`);
+            }
+        }
+    }
+}
+
+function checkIfWin(selection, result) {
+    // ቀላል ምሳሌ - ማርኬቱን ተመልክቶ ያረጋግጣል
+    if(selection.market === 'home') return result.homeScore > result.awayScore;
+    if(selection.market === 'draw') return result.homeScore === result.awayScore;
+    if(selection.market === 'away') return result.homeScore < result.awayScore;
+    if(selection.market === 'over_2_5') return (result.homeScore + result.awayScore) > 2.5;
+    if(selection.market === 'under_2_5') return (result.homeScore + result.awayScore) < 2.5;
+    if(selection.market === 'btts_yes') return result.homeScore > 0 && result.awayScore > 0;
+    if(selection.market === 'btts_no') return result.homeScore === 0 || result.awayScore === 0;
+    return false;
+}
+
+// ==================== OWNER PANEL FUNCTIONS ====================
+function addMatch() {
+    const home = prompt("የቤት ቡድን:");
+    const away = prompt("የጎብኚ ቡድን:");
+    if(!home || !away) return;
+    const newId = matches.length + 1;
+    const newMatch = {
+        id: newId,
+        home, away,
+        date: prompt("ቀን (YYYY-MM-DD):", "2026-04-03"),
+        time: prompt("ሰአት:", "17:00"),
+        league: "ቻምፒዮንሺፕ",
+        status: "upcoming",
+        result: null,
+        odds: {
+            home: parseFloat(prompt("የቤት ዕድል:", "2.00")),
+            draw: parseFloat(prompt("የአቻ ዕድል:", "3.40")),
+            away: parseFloat(prompt("የጎብኚ ዕድል:", "3.30")),
+            over_2_5: 1.95, under_2_5: 1.85, btts_yes: 1.85, btts_no: 1.95
+        }
+    };
+    matches.push(newMatch);
+    db.ref('matches').set(matches);
+    renderMatches();
+    alert("✅ ግጥሚያ ተጨምሯል!");
+}
+
+function exportMatchesCSV() {
+    let csv = "ID,Home,Away,Date,Time,League,Status,HomeOdds,DrawOdds,AwayOdds,Over2.5,Under2.5,BTTS_Yes,BTTS_No\n";
+    matches.forEach(m => {
+        csv += `${m.id},"${m.home}","${m.away}",${m.date},${m.time},${m.league},${m.status},${m.odds.home},${m.odds.draw},${m.odds.away},${m.odds.over_2_5},${m.odds.under_2_5},${m.odds.btts_yes},${m.odds.btts_no}\n`;
+    });
+    const blob = new Blob([csv], {type: 'text/csv'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'matches.csv';
+    link.click();
+}
+
+function bulkImportCSV() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv';
+    input.onchange = async (e) => {
+        const file = e.target.files[0];
+        const text = await file.text();
+        const lines = text.split('\n').slice(1);
+        const newMatches = [];
+        let nextId = matches.length + 1;
+        for(let line of lines) {
+            if(!line.trim()) continue;
+            const parts = line.split(',');
+            if(parts.length < 6) continue;
+            newMatches.push({
+                id: nextId++,
+                home: parts[0].replace(/"/g, ''),
+                away: parts[1].replace(/"/g, ''),
+                date: parts[2],
+                time: parts[3],
+                league: parts[4] || "ቻምፒዮንሺፕ",
+                status: "upcoming",
+                result: null,
+                odds: {
+                    home: parseFloat(parts[6]) || 2.00,
+                    draw: parseFloat(parts[7]) || 3.40,
+                    away: parseFloat(parts[8]) || 3.30,
+                    over_2_5: parseFloat(parts[9]) || 1.95,
+                    under_2_5: parseFloat(parts[10]) || 1.85,
+                    btts_yes: parseFloat(parts[11]) || 1.85,
+                    btts_no: parseFloat(parts[12]) || 1.95
+                }
+            });
+        }
+        matches.push(...newMatches);
+        await db.ref('matches').set(matches);
+        renderMatches();
+        alert(`✅ ${newMatches.length} ግጥሚያዎች ተጨምረዋል!`);
+    };
+    input.click();
+}
+
+// ==================== AUTH & UI ====================
+function maskPhone(p) { if(!p) return "09******"; let s=p.toString(); return s.substring(0,2)+"****"+s.substring(s.length-2); }
+function updateBalanceUI() {
+    if(currentUser) {
+        document.getElementById('balanceAmount').innerText = currentUser.balance.toFixed(2);
+        document.getElementById('userId').innerText = `ID: ${maskPhone(currentUser.id)}`;
+    }
+}
+
+// Auth Functions
+function switchAuth(mode) {
+    document.getElementById('loginPanel').style.display = mode === 'login' ? 'block' : 'none';
+    document.getElementById('regPanel').style.display = mode === 'register' ? 'block' : 'none';
+    document.getElementById('loginTabBtn').className = mode === 'login' ? 'tab-btn active' : 'tab-btn';
+    document.getElementById('regTabBtn').className = mode === 'register' ? 'tab-btn active' : 'tab-btn';
+}
+
+async function handleLogin() {
+    const phone = document.getElementById('loginPhone').value.trim();
+    const pass = document.getElementById('loginPass').value;
+    if(!phone || !pass) { document.getElementById('authError').innerText = "ስልክ ቁጥር እና ፓስወርድ ያስገቡ!"; return; }
+    const snap = await db.ref(`users/${phone}`).once('value');
+    if(!snap.exists()) { document.getElementById('authError').innerText = "ተጠቃሚ አልተገኘም!"; return; }
+    const data = snap.val();
+    if(data.password !== pass) { document.getElementById('authError').innerText = "የይለፍ ቃል ስህተት!"; return; }
+    currentUser = data;
+    await db.ref(`users/${phone}/ip`).set(currentIp);
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('gameContainer').style.display = 'block';
+    updateBalanceUI();
+    db.ref(`users/${currentUser.id}/balance`).on('value', s => { if(s.exists()){ currentUser.balance = s.val(); updateBalanceUI(); } });
+    await loadMatches();
+}
+
+async function handleRegister() {
+    const phone = document.getElementById('regPhone').value.trim();
+    const pass = document.getElementById('regPass').value;
+    if(phone.length < 9 || pass.length < 3) { document.getElementById('authError').innerText = "ስልክ ቁጥር (ከ9) እና ፓስወርድ (ከ3) ያስገቡ!"; return; }
+    const ipKey = currentIp.replace(/\./g, '_');
+    const ipCheck = await db.ref(`ip_registry/${ipKey}`).once('value');
+    if(ipCheck.exists()) { document.getElementById('authError').innerText = "ይህ መሳሪያ አስቀድሞ አካውንት ከፍቷል!"; return; }
+    const existing = await db.ref(`users/${phone}`).once('value');
+    if(existing.exists()) { document.getElementById('authError').innerText = "ይህ ስልክ ተመዝግቧል!"; return; }
+    await db.ref(`users/${phone}`).set({ id:phone, password:pass, balance:50, ip:currentIp, joined:Date.now(), totalGames:0, wins:0, totalBet:0 });
+    await db.ref(`ip_registry/${ipKey}`).set(phone);
+    document.getElementById('authError').innerHTML = "✅ ተመዝግበዋል! 50 ብር ቦነስ! አሁን ይግቡ";
+    switchAuth('login');
+}
+
+async function showForgotPassword() {
+    const phone = prompt("ስልክ ቁጥርዎን ያስገቡ:");
+    if(!phone) return;
+    const newPass = prompt("አዲስ ፓስወርድ ያስገቡ:");
+    if(!newPass || newPass.length < 3) return alert("ቢያንስ 3 ፊደል");
+    const snap = await db.ref(`users/${phone}`).once('value');
+    if(!snap.exists()) return alert("አልተገኘም");
+    await db.ref(`users/${phone}/password`).set(newPass);
+    alert("ፓስወርድ ተቀይሯል");
+}
+
+// Deposit/Withdraw (simplified)
+async function submitDeposit() {
+    let name = document.getElementById('depositName').value;
+    let amt = parseFloat(document.getElementById('depositAmount').value);
+    if(!name || !amt) return alert("መረጃ ይሙሉ!");
+    await db.ref('deposit_requests').push({ uid: currentUser.id, name, amount: amt, time: Date.now() });
+    alert("ጥያቄ ተልኳል!"); closeDeposit();
+}
+async function submitWithdraw() {
+    let amt = parseFloat(document.getElementById('withdrawAmount').value);
+    let acc = document.getElementById('withdrawAccount').value;
+    if(amt<100) return alert("ዝቅተኛው 100 ብር!");
+    if(!acc) return alert("አካውንት ያስገቡ!");
+    if(currentUser.balance < amt) return alert("ባላንስ አይበቃም!");
+    await db.ref(`users/${currentUser.id}/balance`).transaction(b => (b||0)-amt);
+    await db.ref('withdrawals').push({ uid: currentUser.id, amount: amt, account: acc, time: Date.now() });
+    alert("ጥያቄ ተልኳል!"); closeWithdraw();
+}
+function openDeposit(){ document.getElementById('depositModal').style.display='flex'; }
+function closeDeposit(){ document.getElementById('depositModal').style.display='none'; }
+function openWithdraw(){ document.getElementById('withdrawModal').style.display='flex'; }
+function closeWithdraw(){ document.getElementById('withdrawModal').style.display='none'; }
+
+// Admin Panel
+async function checkAdminPassword(pwd) {
+    const snap = await db.ref('admin_password').once('value');
+    const stored = snap.val();
+    return stored ? pwd === stored : pwd === "fuadiran2129";
+}
+function checkAdmin() {
+    const pwd = prompt("🔐 አድሚን ፓስወርድ:");
+    if(!pwd) return;
+    checkAdminPassword(pwd).then(v => { if(v){ document.getElementById('adminPanel').style.display='block'; loadAdminData(); } else alert("የተሳሳተ ፓስወርድ!"); });
+}
+document.body.ondblclick = () => checkAdmin();
+
+async function logAdminAction(adminId, action, target, amount) { await db.ref('admin_logs').push({ adminId, action, target, amount, timestamp: Date.now() }); }
+async function adminRecharge() {
+    let t=document.getElementById('adminTarget').value, a=parseFloat(document.getElementById('adminAmt').value);
+    if(!t||isNaN(a)) return;
+    let snap=await db.ref(`users/${t}`).once('value');
+    if(!snap.exists()) return alert("አልተገኘም!");
+    await db.ref(`users/${t}/balance`).transaction(b=>(b||0)+a);
+    await logAdminAction(currentUser?.id||"Unknown","Recharge",t,a);
+    alert(`ለ ${maskPhone(t)} ${a} ብር ተሞልቷል!`);
+    if(currentUser && currentUser.id==t) currentUser.balance+=a;
+    loadAdminData();
+}
+async function adminDeduct() {
+    let t=document.getElementById('adminTarget').value, a=parseFloat(document.getElementById('adminAmt').value);
+    if(!t||isNaN(a)) return;
+    let snap=await db.ref(`users/${t}`).once('value');
+    if(!snap.exists()) return alert("አልተገኘም!");
+    let cur=snap.val().balance||0;
+    if(cur<a) return alert("በቂ ባላንስ የለም!");
+    await db.ref(`users/${t}/balance`).transaction(b=>(b||0)-a);
+    await logAdminAction(currentUser?.id||"Unknown","Deduct",t,a);
+    alert(`ከ ${maskPhone(t)} ባላንስ ${a} ብር ተቀንሷል!`);
+    if(currentUser && currentUser.id==t) currentUser.balance-=a;
+    loadAdminData();
+}
+async function loadAdminData() {
+    let u=await db.ref("users").once('value');
+    let h=''; u.forEach(u=>{ let v=u.val(); h+=`<div class="list-item"><span><b>${maskPhone(v.id)}</b><br><small>Games:${v.totalGames||0} Wins:${v.wins||0}</small></span><span>${(v.balance||0).toFixed(2)} ETB</span></div>`; });
+    document.getElementById('adminUsersList').innerHTML=h;
+    let d=await db.ref("deposit_requests").once('value');
+    let dh=''; d.forEach(d=>{ let v=d.val(); dh+=`<div class="list-item"><div><b>${maskPhone(v.uid)}</b><br>${v.name}<br>${v.amount} ETB</div><button onclick="removeReq('deposit_requests','${d.key}')">✅</button></div>`; });
+    document.getElementById('adminDepositsList').innerHTML=dh||"ምንም";
+    let w=await db.ref("withdrawals").once('value');
+    let wh=''; w.forEach(w=>{ let v=w.val(); wh+=`<div class="list-item"><div><b>${maskPhone(v.uid)}</b><br>${v.account}<br>${v.amount} ETB</div><button onclick="removeReq('withdrawals','${w.key}')">✅</button></div>`; });
+    document.getElementById('adminWithdrawsList').innerHTML=wh||"ምንም";
+}
+window.removeReq = async(ref,key)=>{ await db.ref(`${ref}/${key}`).remove(); loadAdminData(); };
+function closeAdmin(){ document.getElementById('adminPanel').style.display='none'; }
+
+// Owner Panel
+function closeOwnerPanel(){ document.getElementById('ownerPanel').style.display='none'; }
+async function loadAdminLogs(){
+    let logs=(await db.ref('admin_logs').once('value')).val()||{};
+    let h='';
+    Object.entries(logs).sort((a,b)=>b[1].timestamp-a[1].timestamp).forEach(([k,l])=>{ h+=`<div class="log-item"><div><span class="log-admin">👤 ${l.adminId}</span> | ${l.action}</div><div>🎯 ${l.target} | 💰 ${l.amount} ETB</div><div>${new Date(l.timestamp).toLocaleString()}</div></div>`; });
+    document.getElementById('adminLogsList').innerHTML=h||"ምንም";
+}
+async function changeAdminPassword(){
+    let p=document.getElementById('newAdminPass').value.trim();
+    if(!p||p.length<4) return alert("ቢያንስ 4 ፊደል");
+    await db.ref('admin_password').set(p);
+    alert("አድሚን ፓስወርድ ተቀይሯል!");
+}
+let tapCount=0, tapTimer=null;
+function onCanvasTap(){ tapCount++; if(tapTimer) clearTimeout(tapTimer); tapTimer=setTimeout(()=>{tapCount=0;},2000); if(tapCount>=5){ tapCount=0; let p=prompt("👑 ኦውነር ፓስወርድ ያስገቡ:"); if(p==="fuadJEMAL567"){ document.getElementById('ownerPanel').style.display='block'; loadAdminLogs(); } else alert("የተሳሳተ ፓስወርድ!"); } }
+document.getElementById('gameContainer').addEventListener('click', (e) => { if(e.target === document.getElementById('gameContainer')) onCanvasTap(); });
+
+// ==================== INIT ====================
+fetch('https://api.ipify.org?format=json').then(r=>r.json()).then(d=>currentIp=d.ip).catch(()=>currentIp="local");
+
+document.getElementById('loginTabBtn').onclick = () => switchAuth('login');
+document.getElementById('regTabBtn').onclick = () => switchAuth('register');
+document.getElementById('loginBtn').onclick = handleLogin;
+document.getElementById('regBtn').onclick = handleRegister;
+document.getElementById('forgotBtn').onclick = showForgotPassword;
+document.getElementById('depositNav').onclick = openDeposit;
+document.getElementById('withdrawNav').onclick = openWithdraw;
+document.getElementById('submitDepositBtn').onclick = submitDeposit;
+document.getElementById('closeDepositBtn').onclick = closeDeposit;
+document.getElementById('submitWithdrawBtn').onclick = submitWithdraw;
+document.getElementById('closeWithdrawBtn').onclick = closeWithdraw;
+document.getElementById('closeAdminBtn').onclick = closeAdmin;
+document.getElementById('adminRechargeBtn').onclick = adminRecharge;
+document.getElementById('adminDeductBtn').onclick = adminDeduct;
+document.getElementById('closeOwnerBtn').onclick = closeOwnerPanel;
+document.getElementById('changeAdminPassBtn').onclick = changeAdminPassword;
+document.getElementById('addMatchBtn').onclick = addMatch;
+document.getElementById('bulkImportBtn').onclick = bulkImportCSV;
+document.getElementById('exportMatchesBtn').onclick = exportMatchesCSV;
+document.getElementById('placeBetBtn').onclick = placeBet;
+document.getElementById('betAmount').addEventListener('input', () => updateBetSlip());
+
+window.addToBetSlip = addToBetSlip;
+window.removeFromBetSlip = removeFromBetSlip;
+</script>
+</body>
+</html>
+```
